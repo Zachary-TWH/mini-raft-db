@@ -246,9 +246,7 @@ def send_install_snapshot(client, my_address, peer, current_term):
 
 def get_current_configs():
     """Returns the list(s) of configs currently in effect."""
-    if NEW_CONFIG is None:
-        return [OLD_CONFIG]
-    return [OLD_CONFIG, NEW_CONFIG]
+    return [OLD_CONFIG] if NEW_CONFIG is None else [OLD_CONFIG, NEW_CONFIG]
 
 
 def majority_reached(voters_or_matchers, config):

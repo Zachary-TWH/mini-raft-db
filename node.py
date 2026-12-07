@@ -67,7 +67,6 @@ app = FastAPI(lifespan=lifespan)
 def start_election():
     return consensus.start_election(
         MY_ADDRESS,
-        cluster.PEERS,
         storage.last_log_index(),
         storage.last_log_term(),
         lambda: cluster.get_alive_nodes(MY_ADDRESS),

@@ -1,6 +1,7 @@
 import time
 
 import httpx
+
 import cluster
 
 CURRENT_TERM = 0
@@ -38,7 +39,6 @@ def handle_pre_vote_request(
     return {"vote_granted": log_ok and term_ok}
 
 
-# Handle incoming vote requests from other nodes and determine whether to grant the vote based on the Raft voting rules.
 def handle_vote_request(
     candidate, term, candidate_log_index, candidate_log_term, my_log_index, my_log_term
 ):
@@ -100,7 +100,7 @@ def handle_vote_request(
 
 
 def start_election(
-    my_address, peers, my_log_index, my_log_term, get_alive_nodes, request_pre_vote
+    my_address, my_log_index, my_log_term, get_alive_nodes, request_pre_vote
 ):
     """
     Called when a node's own election timer fires. Becomes a candidate,

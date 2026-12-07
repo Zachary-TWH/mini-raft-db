@@ -1,4 +1,3 @@
-
 import httpx
 
 
@@ -31,7 +30,9 @@ class KVClient:
         last_error = None
         for node in self._candidates():
             try:
-                r = httpx.put(f"{node}/put/{key}", params={"value": value}, timeout=self.timeout)
+                r = httpx.put(
+                    f"{node}/put/{key}", params={"value": value}, timeout=self.timeout
+                )
                 body = r.json()
                 if r.status_code == 200 and "stored" in body:
                     self._last_working_node = node
@@ -60,8 +61,11 @@ class KVClient:
         for node in self._candidates():
             try:
                 url = f"{node}/{path}"
-                r = httpx.get(url, params=params, timeout=self.timeout) if method == "GET" \
+                r = (
+                    httpx.get(url, params=params, timeout=self.timeout)
+                    if method == "GET"
                     else httpx.put(url, params=params, timeout=self.timeout)
+                )
 
                 if r.status_code == 200:
                     self._last_working_node = node

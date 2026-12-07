@@ -10,6 +10,7 @@ NODE = {
     6: "http://localhost:8006",
 }
 
+
 def find_leader():
     for i in range(1, 6):
         try:

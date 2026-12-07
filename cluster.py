@@ -1,4 +1,3 @@
-
 import time
 import httpx
 import storage
@@ -11,29 +10,32 @@ PEERS = [
     "http://node2:8000",
     "http://node3:8000",
     "http://node4:8000",
-    "http://node5:8000"
+    "http://node5:8000",
 ]
-OLD_CONFIG = list(PEERS)   # starts as your current 5-node list
-NEW_CONFIG = None          # None = no config change in progress
+OLD_CONFIG = list(PEERS)  # starts as your current 5-node list
+NEW_CONFIG = None  # None = no config change in progress
 LEADER = "http://node1:8000"
 LAST_HEARTBEAT = time.time()
-LEASE_DURATION = 4.0   # seconds — must stay well under election timeout (10-25s)
+LEASE_DURATION = 4.0  # seconds — must stay well under election timeout (10-25s)
 LEASE_EXPIRES_AT = 0
 
-next_index = {}   # peer -> next log index the leader will send that peer
+next_index = {}  # peer -> next log index the leader will send that peer
 match_index = {}  # peer -> highest log index known replicated on that peer
 
 
 def lease_valid():
     return time.time() < LEASE_EXPIRES_AT
 
+
 def set_leader(new_leader):
     global LEADER
     LEADER = new_leader
 
+
 def quorum_size():
     """Majority needed out of the full configured cluster (not just alive nodes)."""
     return (len(PEERS) // 2) + 1
+
 
 def reset_leader_state(my_address):
     """Called whenever we become leader. next_index/match_index only make
@@ -44,9 +46,11 @@ def reset_leader_state(my_address):
             next_index[peer] = last_index + 1
             match_index[peer] = 0
 
+
 def note_heartbeat():
     global LAST_HEARTBEAT
     LAST_HEARTBEAT = time.time()
+
 
 def get_alive_nodes(my_address):
     alive = []
@@ -62,6 +66,7 @@ def get_alive_nodes(my_address):
 
     return alive
 
+
 def replicate_to_peer(client, my_address, peer, current_term):
     """
     Send this peer whatever it's missing, starting from next_index[peer].
@@ -69,14 +74,14 @@ def replicate_to_peer(client, my_address, peer, current_term):
     next_index by one and let the next tick retry further back.
     """
 
-    ni = next_index.get(peer, storage.last_log_index() + 1) 
+    ni = next_index.get(peer, storage.last_log_index() + 1)
 
     if ni <= storage.LAST_INCLUDED_INDEX:
         return send_install_snapshot(client, my_address, peer, current_term)
 
     prev_index = ni - 1
     prev_term = storage.term_at(prev_index)
-    #return entries that are at or after next_index[peer]
+    # return entries that are at or after next_index[peer]
     entries = [e for e in storage.LOG_ENTRIES if e["index"] >= ni]
 
     try:
@@ -88,9 +93,9 @@ def replicate_to_peer(client, my_address, peer, current_term):
                 "prev_log_index": prev_index,
                 "prev_log_term": prev_term,
                 "entries": entries,
-                "leader_commit": storage.COMMIT_INDEX
+                "leader_commit": storage.COMMIT_INDEX,
             },
-            timeout=2.0
+            timeout=2.0,
         )
         result = response.json()
 
@@ -105,6 +110,7 @@ def replicate_to_peer(client, my_address, peer, current_term):
 
     except:
         return False
+
 
 def advance_commit_index(my_address, current_term):
     """
@@ -126,6 +132,7 @@ def advance_commit_index(my_address, current_term):
             storage.apply_committed(n)
             break
 
+
 def replication_loop(my_address, current_term_getter):
     global LEASE_EXPIRES_AT
     while True:
@@ -135,7 +142,9 @@ def replication_loop(my_address, current_term_getter):
             results = {}
 
             def wrap(peer):
-                results[peer] = replicate_to_peer(client, my_address, peer, current_term_getter())
+                results[peer] = replicate_to_peer(
+                    client, my_address, peer, current_term_getter()
+                )
 
             for peer in all_known_peers():
                 if peer != my_address:
@@ -157,6 +166,7 @@ def replication_loop(my_address, current_term_getter):
             advance_commit_index(my_address, current_term_getter())
         time.sleep(0.5)
 
+
 def monitor_leader(my_address, start_election):
     global LEADER, LAST_HEARTBEAT
 
@@ -174,12 +184,13 @@ def monitor_leader(my_address, start_election):
                     LEADER = my_address
                     reset_leader_state(my_address)
 
-                LAST_HEARTBEAT = time.time()   # reset regardless of outcome
+                LAST_HEARTBEAT = time.time()  # reset regardless of outcome
                 timeout = random.uniform(10, 25)
         else:
             timeout = random.uniform(10, 25)
 
         time.sleep(1)
+
 
 def confirm_leadership(my_address, current_term):
     results = {}
@@ -203,6 +214,7 @@ def confirm_leadership(my_address, current_term):
 
     return quorum_met(confirmed_nodes)
 
+
 def send_install_snapshot(client, my_address, peer, current_term):
     try:
         with open(storage.SNAPSHOT_FILE, "r") as f:
@@ -215,9 +227,9 @@ def send_install_snapshot(client, my_address, peer, current_term):
                 "leader": my_address,
                 "last_included_index": snapshot_data["last_included_index"],
                 "last_included_term": snapshot_data["last_included_term"],
-                "store": snapshot_data["store"]
+                "store": snapshot_data["store"],
             },
-            timeout=5.0
+            timeout=5.0,
         )
         result = response.json()
 
@@ -231,11 +243,13 @@ def send_install_snapshot(client, my_address, peer, current_term):
     except:
         return False
 
+
 def get_current_configs():
     """Returns the list(s) of configs currently in effect."""
     if NEW_CONFIG is None:
         return [OLD_CONFIG]
     return [OLD_CONFIG, NEW_CONFIG]
+
 
 def majority_reached(voters_or_matchers, config):
     """Given a set of nodes that said yes/matched, check if that's a
@@ -243,6 +257,7 @@ def majority_reached(voters_or_matchers, config):
     count = sum(1 for node in config if node in voters_or_matchers)
     needed = (len(config) // 2) + 1
     return count >= needed
+
 
 def quorum_met(voters_or_matchers):
     """
@@ -256,6 +271,7 @@ def quorum_met(voters_or_matchers):
             return False
     return True
 
+
 def start_config_change(my_address, current_term, new_members):
     """
     Leader-only. Kicks off adding/removing nodes: appends the joint-phase
@@ -264,7 +280,9 @@ def start_config_change(my_address, current_term, new_members):
     """
     global OLD_CONFIG, NEW_CONFIG
 
-    entry = storage.append_config_entry(current_term, list(OLD_CONFIG), list(new_members))
+    entry = storage.append_config_entry(
+        current_term, list(OLD_CONFIG), list(new_members)
+    )
     print("JOINT PHASE STARTED:", entry)
 
     for member in new_members:

@@ -1,16 +1,16 @@
-
 import json
 import os
 import threading
 
 LOG_FILE = "w2.log"
 store = {}
-LOG_ENTRIES = []       # [{index, term, key, value}], contiguous from index 1
+LOG_ENTRIES = []  # [{index, term, key, value}], contiguous from index 1
 COMMIT_INDEX = 0
 SNAPSHOT_FILE = "snapshot.json"
 LAST_INCLUDED_INDEX = 0
 LAST_INCLUDED_TERM = 0
 COMMIT_CONDITION = threading.Condition()
+
 
 # Storage API
 def recover_from_log():
@@ -28,6 +28,7 @@ def recover_from_log():
 
         if "old_config" in snapshot_data:
             import cluster
+
             cluster.OLD_CONFIG = snapshot_data["old_config"]
             cluster.NEW_CONFIG = snapshot_data["new_config"]
 
@@ -47,6 +48,7 @@ def recover_from_log():
                     store[entry["key"]] = entry["value"]
                 elif entry["type"] == "config":
                     import cluster
+
                     cluster.OLD_CONFIG = entry["old_config"]
                     cluster.NEW_CONFIG = entry["new_config"]
 
@@ -61,15 +63,18 @@ def recover_from_log():
     except FileNotFoundError:
         print("No log found, starting empty")
 
+
 def last_log_index():
     if LOG_ENTRIES:
         return LOG_ENTRIES[-1]["index"]
     return LAST_INCLUDED_INDEX
 
+
 def last_log_term():
     if LOG_ENTRIES:
         return LOG_ENTRIES[-1]["term"]
     return LAST_INCLUDED_TERM
+
 
 def term_at(index):
     if index == 0:
@@ -79,11 +84,13 @@ def term_at(index):
     entry = get_entry(index)
     return entry["term"] if entry else 0
 
+
 def get_entry(index):
     pos = index - 1 - LAST_INCLUDED_INDEX
     if 0 <= pos < len(LOG_ENTRIES) and LOG_ENTRIES[pos]["index"] == index:
         return LOG_ENTRIES[pos]
     return None
+
 
 def append_entry(term, key, value):
     """Leader-only: append a new uncommitted entry, return it."""
@@ -93,11 +100,12 @@ def append_entry(term, key, value):
         "term": term,
         "type": "data",
         "key": key,
-        "value": value
+        "value": value,
     }
 
     LOG_ENTRIES.append(entry)
     return entry
+
 
 def append_config_entry(term, old_config, new_config):
     """Leader-only: append a new uncommitted config-change entry, return it."""
@@ -106,10 +114,11 @@ def append_config_entry(term, old_config, new_config):
         "term": term,
         "type": "config",
         "old_config": old_config,
-        "new_config": new_config
+        "new_config": new_config,
     }
     LOG_ENTRIES.append(entry)
     return entry
+
 
 def append_entries_from_leader(prev_log_index, prev_log_term, entries, leader_commit):
     """
@@ -125,7 +134,7 @@ def append_entries_from_leader(prev_log_index, prev_log_term, entries, leader_co
         # if existing data and its term don't match, delete everything from that index onwards
         if existing and existing["term"] != entry["term"]:
 
-            del LOG_ENTRIES[entry["index"] - 1 - LAST_INCLUDED_INDEX:]
+            del LOG_ENTRIES[entry["index"] - 1 - LAST_INCLUDED_INDEX :]
 
             existing = None
         # and append new entry
@@ -137,6 +146,7 @@ def append_entries_from_leader(prev_log_index, prev_log_term, entries, leader_co
         apply_committed(min(leader_commit, last_log_index()))
 
     return True
+
 
 def apply_committed(index):
     global COMMIT_INDEX
@@ -150,6 +160,7 @@ def apply_committed(index):
             store[entry["key"]] = entry["value"]
         elif entry["type"] == "config":
             import cluster
+
             cluster.OLD_CONFIG = entry["old_config"]
             cluster.NEW_CONFIG = entry["new_config"]
             print("CONFIG APPLIED:", entry["old_config"], "->", entry["new_config"])
@@ -162,20 +173,22 @@ def apply_committed(index):
 
         with COMMIT_CONDITION:
             COMMIT_CONDITION.notify_all()
-            
+
         if COMMIT_INDEX % 5 == 0:
             take_snapshot()
+
 
 def take_snapshot():
     global LOG_ENTRIES, LAST_INCLUDED_INDEX, LAST_INCLUDED_TERM
 
     import cluster
+
     snapshot_data = {
         "store": store,
         "last_included_index": COMMIT_INDEX,
         "last_included_term": term_at(COMMIT_INDEX),
         "old_config": cluster.OLD_CONFIG,
-        "new_config": cluster.NEW_CONFIG
+        "new_config": cluster.NEW_CONFIG,
     }
 
     # Write safely: temp file first, then atomic rename
@@ -190,13 +203,11 @@ def take_snapshot():
     # Truncate in-memory log: keep only entries after the snapshot point
     LOG_ENTRIES[:] = [e for e in LOG_ENTRIES if e["index"] > LAST_INCLUDED_INDEX]
 
-    
     with open(LOG_FILE, "w") as f:
         for entry in LOG_ENTRIES:
             f.write(json.dumps(entry) + "\n")
 
     print("SNAPSHOT TAKEN at index", LAST_INCLUDED_INDEX)
-
 
 
 def install_snapshot(last_included_index, last_included_term, incoming_store):
@@ -215,15 +226,19 @@ def install_snapshot(last_included_index, last_included_term, incoming_store):
     COMMIT_INDEX = max(COMMIT_INDEX, last_included_index)
 
     import cluster
+
     tmp_file = SNAPSHOT_FILE + ".tmp"
     with open(tmp_file, "w") as f:
-        json.dump({
-            "store": store,
-            "last_included_index": last_included_index,
-            "last_included_term": last_included_term,
-            "old_config": cluster.OLD_CONFIG,
-            "new_config": cluster.NEW_CONFIG
-        }, f)
+        json.dump(
+            {
+                "store": store,
+                "last_included_index": last_included_index,
+                "last_included_term": last_included_term,
+                "old_config": cluster.OLD_CONFIG,
+                "new_config": cluster.NEW_CONFIG,
+            },
+            f,
+        )
     os.replace(tmp_file, SNAPSHOT_FILE)
 
     with open(LOG_FILE, "w") as f:

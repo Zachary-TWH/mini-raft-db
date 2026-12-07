@@ -1,4 +1,3 @@
-
 import time
 
 import httpx
@@ -7,11 +6,12 @@ import cluster
 CURRENT_TERM = 0
 VOTED_TERM = -1
 VOTED_FOR = None
-STATE = "follower"   # "follower" | "candidate" | "leader"
+STATE = "follower"  # "follower" | "candidate" | "leader"
 
 
-
-def handle_pre_vote_request(candidate, term, candidate_log_index, candidate_log_term, my_log_index, my_log_term):
+def handle_pre_vote_request(
+    candidate, term, candidate_log_index, candidate_log_term, my_log_index, my_log_term
+):
     """
     Answer 'would you vote for me if I asked for real' — WITHOUT touching
     CURRENT_TERM, VOTED_TERM, or VOTED_FOR. Pure hypothetical check.
@@ -22,7 +22,7 @@ def handle_pre_vote_request(candidate, term, candidate_log_index, candidate_log_
     time_since_heartbeat = time.time() - cluster.LAST_HEARTBEAT
     if time_since_heartbeat < cluster.LEASE_DURATION:
         return {"vote_granted": False}
-    
+
     log_ok = (candidate_log_term > my_log_term) or (
         candidate_log_term == my_log_term and candidate_log_index >= my_log_index
     )
@@ -33,7 +33,9 @@ def handle_pre_vote_request(candidate, term, candidate_log_index, candidate_log_
 
 
 # Handle incoming vote requests from other nodes and determine whether to grant the vote based on the Raft voting rules.
-def handle_vote_request(candidate, term, candidate_log_index, candidate_log_term, my_log_index, my_log_term):
+def handle_vote_request(
+    candidate, term, candidate_log_index, candidate_log_term, my_log_index, my_log_term
+):
     """
     Decide how to respond to a /vote request from `candidate`.
     A candidate's log is "at least as up to date" if its last entry has a
@@ -46,9 +48,12 @@ def handle_vote_request(candidate, term, candidate_log_index, candidate_log_term
 
     time_since_heartbeat = time.time() - cluster.LAST_HEARTBEAT
     if time_since_heartbeat < cluster.LEASE_DURATION:
-        print("Rejecting vote — still within old leader's lease window:", time_since_heartbeat)
+        print(
+            "Rejecting vote — still within old leader's lease window:",
+            time_since_heartbeat,
+        )
         return {"term": CURRENT_TERM, "vote_for": None}
-    
+
     # If the candidate's term is greater than our current term, we update our term and reset our vote.
     if term > CURRENT_TERM:
         CURRENT_TERM = term
@@ -63,8 +68,10 @@ def handle_vote_request(candidate, term, candidate_log_index, candidate_log_term
 
     if not log_ok or term < CURRENT_TERM:
         print(
-            "Rejecting vote. Candidate log:", (candidate_log_term, candidate_log_index),
-            "My log:", (my_log_term, my_log_index)
+            "Rejecting vote. Candidate log:",
+            (candidate_log_term, candidate_log_index),
+            "My log:",
+            (my_log_term, my_log_index),
         )
         return {"term": CURRENT_TERM, "vote_for": None}
 
@@ -73,14 +80,22 @@ def handle_vote_request(candidate, term, candidate_log_index, candidate_log_term
         VOTED_FOR = candidate
 
     print(
-        "TERM:", term, "MY_TERM:", CURRENT_TERM,
-        "CANDIDATE:", candidate, "VOTE_FOR:", VOTED_FOR
+        "TERM:",
+        term,
+        "MY_TERM:",
+        CURRENT_TERM,
+        "CANDIDATE:",
+        candidate,
+        "VOTE_FOR:",
+        VOTED_FOR,
     )
 
     return {"term": CURRENT_TERM, "vote_for": VOTED_FOR}
 
 
-def start_election(my_address, peers, my_log_index, my_log_term, get_alive_nodes, request_pre_vote):
+def start_election(
+    my_address, peers, my_log_index, my_log_term, get_alive_nodes, request_pre_vote
+):
     """
     Called when a node's own election timer fires. Becomes a candidate,
     votes for itself, and requests votes for itself only (not for anyone
@@ -104,7 +119,7 @@ def start_election(my_address, peers, my_log_index, my_log_term, get_alive_nodes
     CURRENT_TERM += 1
     STATE = "candidate"
     VOTED_TERM = CURRENT_TERM
-    VOTED_FOR = my_address   # vote for self
+    VOTED_FOR = my_address  # vote for self
 
     term = CURRENT_TERM
     voter_set = {my_address}
@@ -119,8 +134,8 @@ def start_election(my_address, peers, my_log_index, my_log_term, get_alive_nodes
                             "candidate": my_address,
                             "term": term,
                             "log_index": my_log_index,
-                            "log_term": my_log_term
-                        }
+                            "log_term": my_log_term,
+                        },
                     )
                     if response.json()["vote_for"] == my_address:
                         voter_set.add(peer)

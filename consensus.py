@@ -9,6 +9,12 @@ VOTED_FOR = None
 STATE = "follower"  # "follower" | "candidate" | "leader"
 
 
+def _is_log_up_to_date(candidate_term, candidate_index, local_term, local_index):
+    return candidate_term > local_term or (
+        candidate_term == local_term and candidate_index >= local_index
+    )
+
+
 def handle_pre_vote_request(
     candidate, term, candidate_log_index, candidate_log_term, my_log_index, my_log_term
 ):
@@ -23,8 +29,8 @@ def handle_pre_vote_request(
     if time_since_heartbeat < cluster.LEASE_DURATION:
         return {"vote_granted": False}
 
-    log_ok = (candidate_log_term > my_log_term) or (
-        candidate_log_term == my_log_term and candidate_log_index >= my_log_index
+    log_ok = _is_log_up_to_date(
+        candidate_log_term, candidate_log_index, my_log_term, my_log_index
     )
 
     term_ok = term > CURRENT_TERM
@@ -62,8 +68,8 @@ def handle_vote_request(
         STATE = "follower"
 
     # check if log is at least as up to date as ours
-    log_ok = (candidate_log_term > my_log_term) or (
-        candidate_log_term == my_log_term and candidate_log_index >= my_log_index
+    log_ok = _is_log_up_to_date(
+        candidate_log_term, candidate_log_index, my_log_term, my_log_index
     )
 
     if not log_ok or term < CURRENT_TERM:

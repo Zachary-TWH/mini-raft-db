@@ -17,6 +17,13 @@ def current_term():
     return consensus.CURRENT_TERM
 
 
+def require_leader():
+    if MY_ADDRESS != cluster.LEADER:
+        raise HTTPException(
+            status_code=503, detail="Not the leader — retry against the current leader"
+        )
+
+
 class AppendEntriesRequest(BaseModel):
     term: int
     leader: str
@@ -190,10 +197,7 @@ def debug_status():
 
 @app.get("/get/{key}")
 def get(key: str):
-    if MY_ADDRESS != cluster.LEADER:
-        raise HTTPException(
-            status_code=503, detail="Not the leader — retry against the current leader"
-        )
+    require_leader()
 
     read_index = storage.COMMIT_INDEX
 
@@ -235,10 +239,7 @@ def install_snapshot(req: InstallSnapshotRequest):
 @app.put("/add_node")
 def add_node(address: str):
     # Only the leader can add a new node to the cluster. If this node is not the leader, it will return a 503 error.
-    if MY_ADDRESS != cluster.LEADER:
-        raise HTTPException(
-            status_code=503, detail="Not the leader — retry against the current leader"
-        )
+    require_leader()
 
     new_members = list(cluster.OLD_CONFIG) + [address]
     success = cluster.start_config_change(MY_ADDRESS, current_term(), new_members)
@@ -256,10 +257,7 @@ def remove_node(address: str):
             status_code=400, detail="Leader cannot remove itself (not supported)"
         )
 
-    if MY_ADDRESS != cluster.LEADER:
-        raise HTTPException(
-            status_code=503, detail="Not the leader — retry against the current leader"
-        )
+    require_leader()
 
     if address not in cluster.OLD_CONFIG:
         raise HTTPException(status_code=400, detail="Address not in current config")

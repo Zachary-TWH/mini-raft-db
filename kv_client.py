@@ -43,7 +43,7 @@ class KVClient:
         raise RuntimeError(f"put failed on all nodes. Last error: {last_error}")
 
     def get(self, key):
-        return self._request("GET", f"get/{key}", {})
+        return self._request("GET", f"get/{key}")
 
     def add_node(self, address):
         return self._request("PUT", "add_node", {"address": address})
@@ -56,16 +56,12 @@ class KVClient:
         r.raise_for_status()
         return r.json()
 
-    def _request(self, method, path, params):
+    def _request(self, method, path, params=None):
         last_error = None
         for node in self._candidates():
             try:
                 url = f"{node}/{path}"
-                r = (
-                    httpx.get(url, params=params, timeout=self.timeout)
-                    if method == "GET"
-                    else httpx.put(url, params=params, timeout=self.timeout)
-                )
+                r = httpx.request(method, url, params=params, timeout=self.timeout)
 
                 if r.status_code == 200:
                     self._last_working_node = node
